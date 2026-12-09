@@ -20,6 +20,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 
@@ -147,6 +148,24 @@ func (f *transferFixture) await(t *testing.T, n int) []string {
 	for {
 		m := f.messages(t)
 		if len(m) >= n {
+			// Adapter input is visible before queue acceptance is committed.
+			// Wait for the worker to release its documented process lock before
+			// advancing simulated time or checking the durable receipt.
+			locks, err := filepath.Glob(filepath.Join(f.cfg.DataDir, "transfers", "jobs", "*", "worker.lock"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, lock := range locks {
+				fd, err := os.Open(lock)
+				if err != nil {
+					t.Fatal(err)
+				}
+				err = syscall.Flock(int(fd.Fd()), syscall.LOCK_SH)
+				closeErr := fd.Close()
+				if err != nil || closeErr != nil {
+					t.Fatalf("waiting for durable transfer result: %v %v", err, closeErr)
+				}
+			}
 			return m
 		}
 		if time.Now().After(deadline) {
