@@ -1,0 +1,19 @@
+#+TITLE: W025 - Transfer retry and notification validation
+#+SCHEMA: 2
+#+STARTUP: content
+#+OPTIONS: toc:2 num:nil
+#+TODO: AMBER RED | GREEN
+
+* Automated regression
+** RT025.1 - Attempt outcomes :testdef:
+** RT025.2 - Artefact contents :testdef:
+
+* User tests
+** AMBER UT025.1 - Operator inbox :testdef:
+:PROPERTIES:
+:REASON: Requires deployed candidate, consented meeting and operator inbox assessment.
+:END:
+** AMBER UT025.2 - Deployed timer :testdef:
+:PROPERTIES:
+:REASON: Requires Exodan test deployment, controlled transfer failure and operator observation.
+:END:
