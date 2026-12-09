@@ -88,3 +88,25 @@ reviews:
     prior_finding_dispositions: []
     provisional_conditions: []
     limitations: [Live relay acceptance and timer activation require operator tests.]
+  - id: test-code-c1-r2
+    timestamp: "2026-12-09T18:07:23.962Z"
+    profile: SDLC
+    gate: test-code
+    cycle: 1
+    round: 2
+    method: self
+    reviewer: current author session
+    recorder: current author session
+    separation: same context
+    candidate: {commit: "d34c9160094608dc47305d20cb0adf25c4cc0381", delta: null}
+    live_operator_supervision: {requester_confirmed: false, reviewer_confirmed: false}
+    verdict: PASS
+    criteria: [approved test definitions, deterministic async synchronization, genuine behavioural RED]
+    evidence:
+      - Reviewed fixture synchronization on the stable job lock after mail capture. Assertions still inspect actual HTTP requests, submitted messages, CLI effects and receipts.
+      - Re-executed the revised package without production implementation in a separate clean checkout. Both regression groups reached the original behavioural failures.
+      - Test-code readiness true; the two operator tests remain AMBER.
+    findings: []
+    prior_finding_dispositions: []
+    provisional_conditions: []
+    limitations: [Fixture and regression checks do not prove deployed inbox or timer behaviour.]
