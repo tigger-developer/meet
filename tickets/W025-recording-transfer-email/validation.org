@@ -7,16 +7,20 @@
 * Automated regression
 ** RED RT025.1 - Attempt outcomes :testdef:
 :PROPERTIES:
-:REVISION: 43672458228226d550bdcbc52629b4ec844f2ab8
+:REVISION: 261bbc8bfffbf9f4d80c31ca12db9d0813a6717d
 :COMMAND: go test ./tests/regression -run '^TestTransfer' -count=1
 :EVIDENCE: Recording download interrupted after one request; first failure report count zero. Chat and transcript hooks returned 503 without WebDAV.
 :END:
 ** RED RT025.2 - Artefact contents :testdef:
 :PROPERTIES:
-:REVISION: 43672458228226d550bdcbc52629b4ec844f2ab8
+:REVISION: 261bbc8bfffbf9f4d80c31ca12db9d0813a6717d
 :COMMAND: go test ./tests/regression -run '^TestTransfer' -count=1
 :EVIDENCE: No mail submitted for video, including successful Stream upload. Attachment webhooks rejected with HTTP 503.
 :END:
+The initial 2026-12-09 run on =4367245= (first regression package) and the
+revised run on =261bbc8= (mail retry after Stream acceptance) both reached
+behavioural failures. In the revised receipt-preservation case, zero of two
+expected reports appeared after a single source request.
 
 * User tests
 ** AMBER UT025.1 - Operator inbox :testdef:

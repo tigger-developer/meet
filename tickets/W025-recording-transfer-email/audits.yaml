@@ -63,3 +63,28 @@ reviews:
     provisional_conditions: []
     limitations:
       - Definition review only. Exodan invocation, real transfer and inbox receipt remain delivery-stage checks.
+  - id: test-code-c1-r1
+    timestamp: "2026-12-09T18:03:02.222Z"
+    profile: SDLC
+    gate: test-code
+    cycle: 1
+    round: 1
+    method: self
+    reviewer: current author session
+    recorder: current author session
+    separation: same context
+    candidate:
+      commit: "261bbc8bfffbf9f4d80c31ca12db9d0813a6717d"
+      delta: null
+    live_operator_supervision: {requester_confirmed: false, reviewer_confirmed: false}
+    verdict: PASS
+    criteria: [approved W025 retry and attachment specification, test-code review, deterministic local verification, meaningful RED]
+    evidence:
+      - Reviewed HTTP input, real CLI invocation, interruptible local source, existing TUS fixture and executable capturing Exodan envelope and MIME bytes.
+      - Covered all five retry slots for each artefact, duplicate webhook, poll overlap, restart, expiry and catch-up, including staged destination after source expiry.
+      - Checked byte comparisons, receipt count, rejected mail with stable message identity, unknown acceptance and successful transfer independent of mail transport.
+      - Observed both regression groups fail on missing submissions and HTTP 503; validator test-code readiness true. Scaffolding consists of a recipient config field and empty poll function.
+    findings: []
+    prior_finding_dispositions: []
+    provisional_conditions: []
+    limitations: [Live relay acceptance and timer activation require operator tests.]
