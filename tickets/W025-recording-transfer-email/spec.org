@@ -21,11 +21,11 @@
 ** Unchanged
 - Cloudflare Stream stores the video. Moderator login mail is a separate workflow.
 ** Edge cases
-- The video source is available for *24 hours from the meeting*. A late event leaves less time.
+- Assume source expiry *24 hours after meeting end*. A late event leaves less time.
 ** Decisions
-- Use the existing Meet host configuration to select the recipient.
+- Retry at *5 minutes, 1 hour, 3 hours, 12 hours and 22 hours* from the first attempt at the failed stage. Exodan schedules a one-minute poll.
 ** Next step
-- Resolve the attempt schedule and scope before definition review.
+- Review the definition and obtain operator sign-off.
 
 -----
 * Context
@@ -42,7 +42,7 @@ Continue to archive the video on Stream.
 :END:
 Submit the failure notification *as soon as an attempt fails*, including the first
 failure. Identify the room, artefact, stage, attempt number, outcome and whether
-another attempt is due. A later successful attempt generates a success message.
+another attempt is due, with its earliest time or a terminal reason. Report successful source downloads as well as destination results. The attachment message itself reports successful chat or transcript delivery. A later successful attempt generates a success message.
 See [[#rt-025-1][RT025.1 - Attempt outcomes]] and [[#ut-025-1][UT025.1 - Operator inbox]].
 
 ** AC025.2 - Deliver usable meeting artefacts :ac:
@@ -54,13 +54,11 @@ downloaded transcript or chat, attach the original bytes with a safe filename.
 Delivery of each artefact proceeds independently of the others and of WebDAV.
 See [[#rt-025-2][RT025.2 - Artefact contents]] and [[#ut-025-1][UT025.1 - Operator inbox]].
 
-** AC025.3 - Bound video download attempts :ac:
+** AC025.3 - Bound attempts for every artefact :ac:
 :PROPERTIES:
 :CUSTOM_ID: ac-025-3
 :END:
-Use at most *three attempts in total* to fetch the video within the 24-hour
-source window. Stop on success or expiry. A repeat webhook must not start
-another three attempts for the same recording.
+For video, transcript and chat, attempt each stage immediately, then retry a failed stage at five fixed offsets from its first attempt: 5 minutes, 1 hour, 3 hours, 12 hours and 22 hours. Stop that stage on success, expiry or exhaustion. Never repeat a successful source download to retry a destination. A duplicate webhook or restart preserves the schedule.
 See [[#rt-025-1][RT025.1 - Attempt outcomes]].
 
 * Test Definitions
@@ -70,9 +68,9 @@ See [[#rt-025-1][RT025.1 - Attempt outcomes]].
 :END:
 Exercise the webhook worker with a controlled clock, a local interrupted HTTP
 response and a recording mail adapter. Check the first failure, a later success,
-three failures, duplicate delivery and window expiry. Assert exact attempt and
+all six failures for each artefact and stage, duplicate delivery and source expiry. Exercise the retry CLI against persisted state immediately before and at each offset. Restart between attempts, overlap two pollers, and skip several slots while offline. Verify one catch-up attempt, no burst and no fetch after expiry. Verify an already staged file still reaches its destination after source expiry. Assert exact attempt and
 notification counts, order and stage. Covers [[#ac-025-1][AC025.1 - Attempt reports]]
-and [[#ac-025-3][AC025.3 - Video download bounds]].
+and [[#ac-025-3][AC025.3 - Attempt bounds across all artefacts]].
 
 ** RT025.2 - Artefact contents :testdef:
 :PROPERTIES:
@@ -118,16 +116,58 @@ and [[#ac-025-2][AC025.2 - Usable artefacts]].
 Only the configured mailbox receives meeting content. Use a MIME encoder, validate
 addresses, sanitize attachment names and prevent header injection. Exclude source
 URLs, tokens and message contents from operational logs and failure emails.
-** Open design decisions
-Confirm retry spacing, the deadline anchor and whether the same attempt limit
-extends beyond source video downloads. Resolve restart handling and legacy
-staging disposition against that scope before sign-off.
+** Timer and transfer state
+- Declare a top-level timer in =config/defaults.yaml= with name =retry-transfers=,
+  interval =1min= and args =[retry-transfers]=. Meet owns this idempotent CLI and
+  its due-time decisions. Exodan owns the host timer and its placement.
+  See Exodan's =deploy/docs/PROJECT-INTEGRATION.md=, Scheduled tasks.
+- Persist authenticated webhook work before acknowledging it. Start the first
+  attempt promptly from the service. The timer invokes the same worker for due
+  work; replace the sleeping upload loops and untyped WebDAV startup sweep.
+  Use per-job atomic state replacement and process-scoped exclusion shared by
+  server and CLI. Key jobs by webhook identity; keep separate artefacts and
+  recording segments from colliding. Download to private partial files and
+  publish a staged file only after the transfer succeeds.
+- Keep stage, first attempt time, used slots, next due time, source deadline,
+  staging location, known destination receipt and pending status messages in
+  the app state directory. Hold signed URLs only while needed with private
+  file permissions. A poll runs at most one overdue attempt per stage, consumes
+  elapsed slots and schedules the next future slot. If the last slot passed
+  while offline, one final attempt is eligible while the source remains valid.
+- Assume 24 hours from meeting end for the source cutoff. Use the authenticated
+  ROOM_DESTROYED event timestamp for the matching session. Until available,
+  use the artefact event timestamp as a provisional end, never the retry or
+  receipt time. Honour any earlier explicit provider link expiry. Process
+  out-of-order events without postponing a known cutoff or waiting to fetch.
+  At expiry send a terminal status and retain any complete local file.
+  Authority: [[https://developer.8x8.com/jaas/docs/webhooks-payload/][8x8 webhook timestamps and session identity]].
+- Keep delivery stages independent: submit each attachment once accepted by
+  the relay; save the Stream receipt and playback URL before sending its
+  notification. If submission fails, retain pending mail and retry on the same
+  bounded schedule. A mail transport outage delays reports; record it locally
+  without generating recursive messages. Include stage and attempt identity so
+  an ambiguous handoff can be recognized. Never claim inbox delivery on queue
+  acceptance. If a crash leaves a remote outcome unknown, reconcile against a
+  known receipt when possible; otherwise flag the uncertainty for inspection.
+- Keep new job metadata separate from pre-upgrade files. Preserve and list
+  unassociated legacy files for manual recovery; never guess their meeting
+  or email them automatically. Preserve existing Stream history and retention.
+- Configure =recording.notification-recipient= per host. For hosts without this
+  setting preserve their existing configured delivery route. On kepler452
+  switch the three artefact types together to the Stream and email routes.
+  Keep moderator-login SMTP separate.
+
+** Timer verification
+A bounded deployment check inspects the generated timer and observes the
+deployed CLI under the Meet identity, normal state directory and mail contract.
+Observe a due job after a controlled failure on a test deployment, including
+its status in the configured inbox. Keep this live check outside regression.
 
 * Delivery Handoff
 :PROPERTIES:
 :CUSTOM_ID: delivery-handoff
 :END:
-Definition in progress. Review attempt handling in =internal/server/webhook.go=
+After explicit approval and delivery authorization, write the specified regression checks first. Review attempt handling in =internal/server/webhook.go=
 and the mail contract before delivery. Update =README.md=, =docs/architecture.md=,
 =docs/vision.md= and the affected legacy destination requirements with traceability
 to this change. Preserve the D024 incident evidence.
