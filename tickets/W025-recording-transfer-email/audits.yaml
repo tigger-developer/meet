@@ -1,0 +1,36 @@
+schema: sdlc-audit-record/v1
+ticket: W025
+history: []
+resets: []
+reviews:
+  - id: definition-c1-r1
+    timestamp: "2026-12-09T17:16:44.061Z"
+    profile: SDLC
+    gate: definition
+    cycle: 1
+    round: 1
+    method: self
+    reviewer: current author session
+    recorder: current author session
+    separation: same context
+    candidate:
+      commit: "79c68734f9590bbbf297b94fa0c197ed167a63f6"
+      delta: null
+    live_operator_supervision:
+      requester_confirmed: false
+      reviewer_confirmed: false
+    verdict: PASS
+    criteria:
+      - Scope, traced behavioural verification, security, architecture and handoff under the definition review criteria.
+      - Meet product and architecture authorities, D024 interrupted download evidence and Exodan scheduled task and outbound mail contracts.
+    evidence:
+      - Checked fixed retry offsets, stage-specific deadlines and notification contents against the requested outcomes.
+      - Checked concurrency, late events, expiry and restart handling against the recorded missing retry.
+      - Traced the three acceptance criteria to regression definitions and user checks for real inbox delivery and Exodan timer activation.
+      - Compared timer name, interval and args and local mail submission with Exodan's application integration contract.
+    findings: []
+    prior_finding_dispositions: []
+    provisional_conditions: []
+    limitations:
+      - Meeting end plus 24 hours is the selected planning assumption. Explicit earlier provider expiry takes precedence.
+      - Actual timer activation, transfer outcomes and inbox receipt require delivery-stage validation.
