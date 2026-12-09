@@ -10,6 +10,42 @@ import (
 	"time"
 )
 
+func TestTransferStatusRetryKeepsReceipt_RT025_2(t *testing.T) {
+	f := newTransferFixture(t)
+	marker := filepath.Join(f.spool, "reject-status")
+	if err := os.WriteFile(marker, nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	f.post(t, "RECORDING_UPLOADED", initialTime)
+	first := f.await(t, 2)
+	if err := os.Rename(marker, marker+".off"); err != nil {
+		t.Fatal(err)
+	}
+	f.poll(t, 5*time.Minute)
+	all := f.await(t, 4)
+	counts := map[string]int{}
+	for _, raw := range all {
+		m, err := mail.ReadMessage(strings.NewReader(raw))
+		if err != nil {
+			t.Fatal(err)
+		}
+		counts[m.Header.Get("Message-ID")]++
+	}
+	for _, raw := range first {
+		m, err := mail.ReadMessage(strings.NewReader(raw))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if counts[m.Header.Get("Message-ID")] != 2 {
+			t.Fatal("mail retry lost original identity")
+		}
+	}
+	entries, err := f.cfg.Recordings.All()
+	if err != nil || len(entries) != 1 || f.gets.Load() != 1 {
+		t.Fatalf("expected one source and receipt: %d %v %v", f.gets.Load(), entries, err)
+	}
+}
+
 func TestTransferAmbiguousMail_RT025_2(t *testing.T) {
 	f := newTransferFixture(t)
 	if err := os.WriteFile(filepath.Join(f.spool, "unknown"), nil, 0600); err != nil {

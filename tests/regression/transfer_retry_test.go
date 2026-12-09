@@ -56,6 +56,10 @@ set -eu
 dest=$(mktemp "$MAIL_CAPTURE/message.XXXXXXXX")
 printf '%s\n' "$@" > "$dest.args"
 cat > "$dest"
+if [ -e "$MAIL_CAPTURE/reject-status" ]; then
+  echo 'recipient rejected' >&2
+  exit 1
+fi
 if [ -e "$MAIL_CAPTURE/unknown" ]; then
   echo 'acceptance is unknown' >&2
   exit 1
