@@ -1,0 +1,26 @@
+#+TITLE: D024 - Interrupted recording download has no observed retry
+#+STARTUP: content
+
+* Observed behaviour
+The production Meet service received a recording webhook on 2026-12-08.
+It began downloading the 2,654-second MP4 at 21:31:57 UTC and logged
+=download copy: unexpected EOF= at 21:40:00. No second recording download
+was observed. The WebDAV retry messages concerned chat files.
+
+At 16:26 UTC on 2026-12-09, a read-only SSH inspection of the service
+journal, transfer directories and upload ledger found *no local MP4* in
+either transfer directory and *no Stream upload entry* for the recording.
+This left the operator without a Meet playback link.
+
+* Expected behaviour
+[[file:../../docs/work.org::*VALID AC6.1 - Recording uploads automatically to Cloudflare Stream][AC6.1 - Automatic recording archival]] requires a recording to reach Stream
+without manual intervention. The operator expects Meet to retry an
+interrupted source download while the recording is still available.
+The documented upload retry applies after a local file exists.
+
+* Investigation
+One production occurrence is known. The deployed revision, cause of the
+interruption, last working revision and availability of the source after
+the interruption are unknown. No reproduction or workaround was verified.
+Check whether the failed source transfer remained eligible for another
+attempt before the 8x8 download link expired.
