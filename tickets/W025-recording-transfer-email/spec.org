@@ -1,0 +1,133 @@
+#+TITLE: W025 - Email transfer outcomes and attach transcripts and chat
+#+SCHEMA: 12
+#+STARTUP: overview
+#+OPTIONS: toc:2 num:nil
+#+OPERATOR_SIGNOFF: PENDING
+
+* Synopsis
+:PROPERTIES:
+:CUSTOM_ID: summary
+:END:
+** Outcome
+- The configured operator receives *success and failure email* for video, transcript and chat transfers.
+** Before
+- An interrupted source download can end without an operator alert.
+- Transcript, chat and recording-link delivery targets a retired WebDAV share.
+** After
+- A video success email includes the *Cloudflare playback link*.
+- A transcript or chat success email carries the *downloaded file as an attachment*.
+** Changes
+- Submit mail through Exodan and report each attempt, starting with the first failure.
+** Unchanged
+- Cloudflare Stream stores the video. Moderator login mail is a separate workflow.
+** Edge cases
+- The video source is available for *24 hours from the meeting*. A late event leaves less time.
+** Decisions
+- Use the existing Meet host configuration to select the recipient.
+** Next step
+- Resolve the attempt schedule and scope before definition review.
+
+-----
+* Context
+The [[file:../D024-recording-download-retry/defect.org][D024 interrupted recording download]] left a meeting without a Stream recording or an alert.
+[[file:../../docs/work.org][The requirements ledger]] establishes automatic video archival and the legacy WebDAV destinations.
+[[file:../../docs/architecture.md][Meet architecture]] describes the webhook worker, local staging and startup recovery.
+WebDAV is decommissioned. Deliver the chat and transcript contents to the operator by mail.
+Continue to archive the video on Stream.
+
+* Acceptance Criteria
+** AC025.1 - Report the result of each attempt :ac:
+:PROPERTIES:
+:CUSTOM_ID: ac-025-1
+:END:
+Submit the failure notification *as soon as an attempt fails*, including the first
+failure. Identify the room, artefact, stage, attempt number, outcome and whether
+another attempt is due. A later successful attempt generates a success message.
+See [[#rt-025-1][RT025.1 - Attempt outcomes]] and [[#ut-025-1][UT025.1 - Operator inbox]].
+
+** AC025.2 - Deliver usable meeting artefacts :ac:
+:PROPERTIES:
+:CUSTOM_ID: ac-025-2
+:END:
+After a successful Stream upload, send the playback URL. For each successfully
+downloaded transcript or chat, attach the original bytes with a safe filename.
+Delivery of each artefact proceeds independently of the others and of WebDAV.
+See [[#rt-025-2][RT025.2 - Artefact contents]] and [[#ut-025-1][UT025.1 - Operator inbox]].
+
+** AC025.3 - Bound video download attempts :ac:
+:PROPERTIES:
+:CUSTOM_ID: ac-025-3
+:END:
+Use at most *three attempts in total* to fetch the video within the 24-hour
+source window. Stop on success or expiry. A repeat webhook must not start
+another three attempts for the same recording.
+See [[#rt-025-1][RT025.1 - Attempt outcomes]].
+
+* Test Definitions
+** RT025.1 - Attempt outcomes :testdef:
+:PROPERTIES:
+:CUSTOM_ID: rt-025-1
+:END:
+Exercise the webhook worker with a controlled clock, a local interrupted HTTP
+response and a recording mail adapter. Check the first failure, a later success,
+three failures, duplicate delivery and window expiry. Assert exact attempt and
+notification counts, order and stage. Covers [[#ac-025-1][AC025.1 - Attempt reports]]
+and [[#ac-025-3][AC025.3 - Video download bounds]].
+
+** RT025.2 - Artefact contents :testdef:
+:PROPERTIES:
+:CUSTOM_ID: rt-025-2
+:END:
+Inspect the envelope and parse the MIME messages at the application-owned
+submission boundary. Compare decoded transcript and chat bytes to their
+respective inputs, and the video link to the successful upload result.
+Verify a failed mail submission cannot mark an attachment delivered or
+trigger another Stream upload. Covers [[#ac-025-2][AC025.2 - Usable artefacts]].
+
+** UT025.1 - Operator inbox :testdef:
+:PROPERTIES:
+:CUSTOM_ID: ut-025-1
+:END:
+Use a consented test meeting with recording, chat and transcription enabled.
+Check the configured inbox, open the playback URL and both attachments, and
+identify the meeting and outcome in each message. Record each actual result,
+including any missing upstream artefact. Covers [[#ac-025-1][AC025.1 - Attempt reports]]
+and [[#ac-025-2][AC025.2 - Usable artefacts]].
+
+* Edge Cases
+- Notification submission can itself fail. Log this separately from the transfer
+  result. A mail failure must never generate a recursive failure email.
+- An oversized attachment or rejected submission must leave the downloaded
+  file available for recovery. Never silently truncate it or mark it delivered.
+- On restart, identify a staged file's type before dispatch. Preserve existing
+  staged files; some legacy chat filenames have epoch dates and ambiguous provenance.
+
+* Solution Design
+- Configure the destination in =config/kepler452.yaml= as =tigger04@gmail.com=.
+  Take no recipient addresses from webhook data.
+- Follow Exodan's =deploy/docs/PROJECT-INTEGRATION.md=, Optional outbound mail:
+  declare =service.capabilities.local_mail= in =config/defaults.yaml=, use the
+  configured sender metadata and invoke =SENDMAIL_PATH= directly with the
+  envelope recipient argument and an RFC message on standard input.
+- Queue acceptance and inbox delivery are distinct. Automated tests cover Meet's
+  message and adapter invocation. The user test verifies delivery through the
+  deployed relay. Keep real mail out of automated tests.
+- Scope the download deadline to the source fetch. Once downloaded, a staged MP4
+  can still be uploaded to Stream after the source URL expires.
+** Security impact
+Only the configured mailbox receives meeting content. Use a MIME encoder, validate
+addresses, sanitize attachment names and prevent header injection. Exclude source
+URLs, tokens and message contents from operational logs and failure emails.
+** Open design decisions
+Confirm retry spacing, the deadline anchor and whether the same attempt limit
+extends beyond source video downloads. Resolve restart handling and legacy
+staging disposition against that scope before sign-off.
+
+* Delivery Handoff
+:PROPERTIES:
+:CUSTOM_ID: delivery-handoff
+:END:
+Definition in progress. Review attempt handling in =internal/server/webhook.go=
+and the mail contract before delivery. Update =README.md=, =docs/architecture.md=,
+=docs/vision.md= and the affected legacy destination requirements with traceability
+to this change. Preserve the D024 incident evidence.
