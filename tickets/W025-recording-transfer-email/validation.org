@@ -5,13 +5,25 @@
 #+TODO: AMBER RED | GREEN
 
 * Automated regression
-** RED RT025.1 - Attempt outcomes :testdef:
+** GREEN RT025.1 - Attempt outcomes :testdef:
+:PROPERTIES:
+:REVISION: 82b728bc5d9260186d2bd739eeb37a186c8da4c4
+:COMMAND: make test
+:EVIDENCE: All three artefact types exhausted six source attempts. Duplicate, overlapping, catch-up, expiry and real retry CLI checks passed.
+:END:
+*** Initial RED evidence
 :PROPERTIES:
 :REVISION: d34c9160094608dc47305d20cb0adf25c4cc0381
 :COMMAND: go test ./tests/regression -run '^TestTransfer' -count=1
 :EVIDENCE: Recording download interrupted after one request; first failure report count zero. Chat and transcript hooks returned 503 without WebDAV.
 :END:
-** RED RT025.2 - Artefact contents :testdef:
+** GREEN RT025.2 - Artefact contents :testdef:
+:PROPERTIES:
+:REVISION: 82b728bc5d9260186d2bd739eeb37a186c8da4c4
+:COMMAND: make test
+:EVIDENCE: MIME decoding reproduced the chat and transcript contents. The Stream link matched the receipt. Rejected status submissions retained message identity and uncertain submissions stopped for inspection.
+:END:
+*** Initial RED evidence
 :PROPERTIES:
 :REVISION: d34c9160094608dc47305d20cb0adf25c4cc0381
 :COMMAND: go test ./tests/regression -run '^TestTransfer' -count=1
@@ -23,6 +35,13 @@ behavioural failures. In the revised receipt-preservation case, zero of two
 expected reports appeared after a single source request.
 The synchronized test fixture at =d34c916= reproduced the same failures in
 a fresh checkout containing no production implementation.
+
+On 2026-12-09 the full =make test= run and =go test ./...= passed on
+=82b728b=. The transfer regressions also passed under the race detector.
+Both CLI packages built and =make vulncheck= reported no vulnerabilities.
+The bounded room-preview regression had failed on the test-only baseline
+because its three dates had passed. Commit =b6d65c6= moves that fixture
+relative to the real clock and preserves both original assertions.
 
 * User tests
 ** AMBER UT025.1 - Operator inbox :testdef:

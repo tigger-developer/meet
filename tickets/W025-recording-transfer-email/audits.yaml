@@ -110,3 +110,26 @@ reviews:
     prior_finding_dispositions: []
     provisional_conditions: []
     limitations: [Fixture and regression checks do not prove deployed inbox or timer behaviour.]
+  - id: delivery-code-c1-r1
+    timestamp: "2026-12-09T18:17:13Z"
+    profile: SDLC
+    gate: delivery-code
+    cycle: 1
+    round: 1
+    method: self
+    reviewer: current author session
+    recorder: current author session
+    separation: same context
+    candidate: {commit: "82b728bc5d9260186d2bd739eeb37a186c8da4c4", delta: null}
+    live_operator_supervision: {requester_confirmed: false, reviewer_confirmed: false}
+    verdict: PASS
+    criteria: [approved acceptance criteria and design, regression coverage, failure recovery, concurrency, security, compatibility, documentation]
+    evidence:
+      - Reviewed regression entry points, the bounded date fixture, captured envelope arguments, MIME decoding and CLI runs against persisted state.
+      - Reviewed authenticated admission, source expiry, staged file publication, worker exclusion, receipts and pending mail state across recovery.
+      - Checked the host recipient, local mail arguments, timer declaration, CLI help and documentation of both delivery routes against the approved design.
+      - Both regression groups GREEN. Delivery-code readiness true. Full suite, transfer race checks, build and dependency vulnerability scan passed.
+    findings: []
+    prior_finding_dispositions: []
+    provisional_conditions: []
+    limitations: [Same-context author review. Inbox delivery and Exodan timer activation require operator validation.]

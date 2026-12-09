@@ -79,7 +79,7 @@ classification; it is provenance, not current state.
 
 * Work items
 
-** ACTIVE W025 - Email the operator about recording transfer outcomes :feature:
+** REVIEW W025 - Email the operator about recording transfer outcomes :feature:
 :PROPERTIES:
 :CUSTOM_ID: w-025
 :SOURCE: operator
@@ -89,6 +89,7 @@ classification; it is provenance, not current state.
 - *Specification:* [[file:../tickets/W025-recording-transfer-email/spec.org][W025 - Recording transfer email notifications]].
 - *Definition review:* [[file:../tickets/W025-recording-transfer-email/audits.yaml][W025 - Transfer notification review evidence]].
 - *Delivery hold:* Definition approved and held on 2026-12-09. The subsequent delivery invocation released the hold.
+- *Operator validation:* [[file:../tickets/W025-recording-transfer-email/validation.org][Inbox and deployed timer checks]] await a consented test meeting and a controlled transient failure.
 
 ** TODO D024 - Interrupted recording download has no observed retry :defect:
 :PROPERTIES:
