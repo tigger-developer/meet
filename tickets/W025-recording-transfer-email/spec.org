@@ -112,12 +112,47 @@ that an empty poll sends nothing. Covers [[#ac-025-3][AC025.3 - Bounded attempts
   staged files; some legacy chat filenames have epoch dates and ambiguous provenance.
 
 * Solution Design
+** From a scheduled event to an email
+Writeback's session-start reminder illustrates the two durable facts Meet needs:
+*what happened* and *which message is still owed*. In Writeback's
+=internal/automation/service.go=, =processStartReminder= checks the reminder
+window, queues the delivery and marks the event complete in one transaction.
+=Sweep= claims the due delivery separately, submits it, then records the
+submission result. A later sweep can therefore send an outstanding reminder
+without repeating the session transition.
+
+Use the same boundary in Meet's file-backed state. In one atomic job update,
+record the transfer outcome, advance the stage or set its next due time, and
+append the report owed for that outcome. Try the report immediately. Both the
+webhook worker and the scheduled command can drain pending reports. A failure
+to submit a report leaves the recorded transfer outcome intact.
+
+Reference implementation: Writeback revision =646ad65=, scheduled reminders.
+See =config/defaults.yaml=, =cmd/writeback/main.go= (the
+=sessionAutomationSweepCommand= entry point), =internal/automation/service.go=
+and =internal/email/email.go=. Exodan's application integration contract
+governs the timer declaration and relay interface on both projects.
+
+** Configuration and mail submission
 - Configure the destination in =config/kepler452.yaml= as =tigger04@gmail.com=.
   Take no recipient addresses from webhook data.
 - Follow Exodan's =deploy/docs/PROJECT-INTEGRATION.md=, Optional outbound mail:
   declare =service.capabilities.local_mail= in =config/defaults.yaml=, use the
   configured sender metadata and invoke =SENDMAIL_PATH= directly with the
   envelope recipient argument and an RFC message on standard input.
+- In the service and timer process, construct the same local mail sender.
+  Read the default mailbox from =MAIL_DEFAULT_SENDER_PATH=, validate it
+  against =MAIL_DEFAULT_SENDER_DOMAIN= and validate the absolute executable
+  at =SENDMAIL_PATH=. Use that mailbox in both the From header and envelope.
+  Invoke the adapter with separate arguments: =--from=, the sender and the
+  single configured recipient. A bounded context limits submission time.
+- Give each report a stable Message-ID derived from its persisted report
+  identity. Write the room, artefact, stage, attempt, outcome and next due
+  time (or terminal reason) into the message at the time of the outcome.
+  A delayed failure report must describe that failure even if a later
+  transfer has already succeeded. For attachments use multipart MIME with a
+  text part and a base64 file part. The relay limit applies to the encoded
+  message including envelope overhead. Retain the staged file on rejection.
 - Queue acceptance and inbox delivery are distinct. Automated tests cover Meet's
   message and adapter invocation. The user test verifies delivery through the
   deployed relay. Keep real mail out of automated tests.
@@ -132,6 +167,25 @@ URLs, tokens and message contents from operational logs and failure emails.
   interval =1min= and args =[retry-transfers]=. Meet owns this idempotent CLI and
   its due-time decisions. Exodan owns the host timer and its placement.
   See Exodan's =deploy/docs/PROJECT-INTEGRATION.md=, Scheduled tasks.
+
+#+begin_src yaml
+service:
+  capabilities:
+    local_mail: true
+timers:
+  - name: retry-transfers
+    interval: 1min
+    args: [retry-transfers]
+#+end_src
+
+- Writeback's five-minute timer invokes one sweep and exits. Likewise,
+  =meet retry-transfers= loads the normal configuration cascade and
+  =STATE_DIRECTORY=, opens the transfer store and runs one pass. It never
+  starts the HTTP listener. The interval requests a poll; the persisted due
+  time determines eligibility. An empty pass exits successfully without mail.
+  Report counts of attempts, submissions, failures and items awaiting
+  inspection. Return an operational error if the store cannot be read or an
+  attempted operation fails; process independent due jobs before returning.
 - Persist authenticated webhook work before acknowledging it. Start the first
   attempt promptly from the service. The timer invokes the same worker for due
   work; replace the sleeping upload loops and untyped WebDAV startup sweep.
@@ -167,6 +221,49 @@ URLs, tokens and message contents from operational logs and failure emails.
   setting preserve their existing configured delivery route. On kepler452
   switch the three artefact types together to the Stream and email routes.
   Keep moderator-login SMTP separate.
+
+** Claims, receipts and recovery
+Use one private record per artefact with a stable lock file independent of
+the record replaced by rename. Both processes acquire the same per-job lock,
+reread the record and check stage, due time and terminal state before acting.
+A busy job is skipped by the poller. Hold the lock through the bounded
+external operation and local commit. Separate jobs remain eligible. Persist
+the in-flight attempt before the external call so a crash is distinguishable
+from an operation that never started.
+
+| Durable fact | Next action |
+|--------------+-------------|
+| Download interrupted before a complete file exists | Keep the source job eligible. Discard partial bytes from consideration for upload. Queue that attempt's failure report. |
+| Download succeeds | Publish the complete file under the job identity. Record its path, download success report and next destination stage. |
+| Stream confirms upload | Persist its UID and playback URL. Use that receipt to reconcile the existing recordings log and to compose the video success report. |
+| Chat or transcript is staged | Submit its attachment message as the destination operation. Relay acceptance is the receipt for that attachment. |
+| Status submission definitely rejected or never executed | Retain the report identity, failure detail and next due time. Retry the report separately from the transfer. |
+| Adapter times out after launch, or the process dies during a remote write | Record acceptance as unknown. Reconcile available receipts; retain the item for inspection if the outcome cannot be established. A stable Message-ID supports investigation but does not guarantee deduplication at the relay. |
+
+Use a separate, short-lived lock for the shared =recordings.csv= file.
+Serialize the UID lookup and append across jobs and processes. Acquire this
+lock only while holding the job lock and release it before network I/O.
+If the process restarts between recording the Stream receipt and appending
+the CSV row, finish the local write from the receipt. An attachment stays
+available until its message is accepted. Moving a submitted file into local
+retention is a local recovery step and never triggers another remote send.
+
+** Example and verification
+For a download starting at 20:00 UTC and failing at 20:01, submit the
+attempt-one failure report immediately with 20:05 as the first retry time.
+If that retry succeeds at 20:06, queue its success report and begin the
+destination stage. If the first Stream upload then fails, its first retry
+is due at 20:11. The staged MP4 supplies that attempt. A later failure to
+email the playback link leaves the stored Stream UID in place.
+
+Use Writeback's =internal/automation/w007_mail_results_test.go= as the
+test precedent: point the sender at a temporary executable and inspect the
+persisted outcome. For Meet, capture the envelope arguments and MIME bytes,
+exercise accepted, rejected and ambiguous results and run the real retry
+subcommand twice against the same temporary state. Verify one claim per due
+operation, stable report identity, attachment bytes and the Stream receipt
+across restart. Only the deployed timer and inbox checks establish that
+Exodan invoked the command and that a person received the message.
 
 * Delivery Handoff
 :PROPERTIES:
