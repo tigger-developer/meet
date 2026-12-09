@@ -39,6 +39,7 @@ type webhookPayload struct {
 
 // downloadEventData holds fields from events that carry a preAuthenticatedLink.
 type downloadEventData struct {
+	LinkExpiration       int64  `json:"linkExpiration"`
 	PreAuthenticatedLink string `json:"preAuthenticatedLink"`
 	DurationSec          int    `json:"durationSec"`
 	StartTimestamp       int64  `json:"startTimestamp"`
@@ -96,6 +97,18 @@ var downloadEventTypes = map[string]string{
 // RecoverPendingUploads scans the download directory on startup for files
 // that were downloaded but not yet uploaded (e.g. after a crash or restart).
 func (s *Server) RecoverPendingUploads() {
+	if s.cfg.NotificationRecipient != "" {
+		entries, err := os.ReadDir(filepath.Join(s.cfg.DataDir, "download"))
+		if err != nil && !os.IsNotExist(err) {
+			s.logger.Error("cannot inspect legacy downloads", "error", err)
+		}
+		for _, entry := range entries {
+			if !entry.IsDir() {
+				s.logger.Warn("legacy download retained for operator recovery", "filename", entry.Name())
+			}
+		}
+		return
+	}
 	if s.cfg.WebDAV == nil {
 		return
 	}
@@ -152,6 +165,10 @@ func (s *Server) handleWebhook(w http.ResponseWriter, r *http.Request) {
 
 	// Check if this is a download event.
 	fileType, isDownloadEvent := downloadEventTypes[payload.EventType]
+	if s.cfg.NotificationRecipient != "" && (isDownloadEvent || payload.EventType == "ROOM_DESTROYED") {
+		s.acceptTransfer(w, payload, room, fileType)
+		return
+	}
 	if !isDownloadEvent {
 		w.WriteHeader(http.StatusOK)
 		return

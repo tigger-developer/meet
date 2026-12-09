@@ -45,12 +45,13 @@ type meetingCfg struct {
 }
 
 type recording struct {
-	WebDAV             webdav     `yaml:"webdav"`
-	WebhookToken       string     `yaml:"webhook-token"`
-	PlayerBaseURL      string     `yaml:"player-base-url"`
-	LocalRetentionDays int        `yaml:"local-retention-days"`
-	Cloudflare         cloudflare `yaml:"cloudflare"`
-	SMTP               smtp       `yaml:"smtp"`
+	NotificationRecipient string     `yaml:"notification-recipient"`
+	WebDAV                webdav     `yaml:"webdav"`
+	WebhookToken          string     `yaml:"webhook-token"`
+	PlayerBaseURL         string     `yaml:"player-base-url"`
+	LocalRetentionDays    int        `yaml:"local-retention-days"`
+	Cloudflare            cloudflare `yaml:"cloudflare"`
+	SMTP                  smtp       `yaml:"smtp"`
 }
 
 type webdav struct {
@@ -101,6 +102,8 @@ func main() {
 		case "serve":
 			runServe(os.Args[2:])
 			return
+		case "retry-transfers":
+			os.Exit(runRetryTransfers(os.Args[2:]))
 		case "token":
 			runToken(os.Args[2:])
 			return
@@ -214,64 +217,16 @@ func runServe(args []string) {
 		os.Exit(1)
 	}
 
-	// Resolve defaults for the non-secret #6 fields.
-	playerBaseURL := cfg.Recording.PlayerBaseURL
-	if playerBaseURL == "" {
-		playerBaseURL = "https://media.lobb.ie/"
-	}
-	streamTTLDays := cfg.Recording.Cloudflare.StreamTTLDays
-	if streamTTLDays <= 0 {
-		streamTTLDays = 90
-	}
-	localRetentionDays := cfg.Recording.LocalRetentionDays
-	if localRetentionDays <= 0 {
-		localRetentionDays = 14
-	}
-
-	// Construct the Stream client if creds are present.
-	var streamClient *server.StreamClient
-	if cfg.Recording.Cloudflare.AccountID != "" && cfg.Recording.Cloudflare.APIToken != "" {
-		streamClient = server.NewStreamClient(server.StreamConfig{
-			AccountID: cfg.Recording.Cloudflare.AccountID,
-			APIToken:  cfg.Recording.Cloudflare.APIToken,
-			TTLDays:   streamTTLDays,
-		}, nil)
-		logger.Info("Cloudflare Stream upload configured",
-			"player_base_url", playerBaseURL,
-			"stream_ttl_days", streamTTLDays,
-		)
-	} else {
-		logger.Warn("Cloudflare Stream not configured — recording uploads will fail until cloudflare.account-id and cloudflare.api-token are set")
-	}
-
-	srvCfg := server.Config{
-		Addr:               cfg.Addr,
-		BaseURL:            cfg.BaseURL,
-		AppID:              cfg.Keys8x8.AppID,
-		DataDir:            dataDir,
-		WebhookToken:       cfg.Recording.WebhookToken,
-		Logger:             logger,
-		Rooms:              rooms,
-		JWTPublicKey:       pubKey,
-		JWTPrivateKey:      privKey,
-		JWTKeyID:           cfg.Keys8x8.KeyID,
-		ModeratorAuth:      buildModeratorAuthConfig(cfg, moderatorLinks),
-		Stream:             streamClient,
-		Recordings:         recordings,
-		PlayerBaseURL:      playerBaseURL,
-		LocalRetentionDays: localRetentionDays,
-	}
-
-	if cfg.Recording.WebDAV.URL != "" {
-		srvCfg.WebDAV = &server.WebDAVConfig{
-			URL:      cfg.Recording.WebDAV.URL,
-			Path:     cfg.Recording.WebDAV.Path,
-			User:     cfg.Recording.WebDAV.User,
-			Password: cfg.Recording.WebDAV.Password,
-		}
-		logger.Info("WebDAV recording storage configured", "path", cfg.Recording.WebDAV.Path)
-	}
-
+	srvCfg := transferConfig(cfg, dataDir, logger)
+	srvCfg.Addr = cfg.Addr
+	srvCfg.BaseURL = cfg.BaseURL
+	srvCfg.AppID = cfg.Keys8x8.AppID
+	srvCfg.Rooms = rooms
+	srvCfg.JWTPublicKey = pubKey
+	srvCfg.JWTPrivateKey = privKey
+	srvCfg.JWTKeyID = cfg.Keys8x8.KeyID
+	srvCfg.ModeratorAuth = buildModeratorAuthConfig(cfg, moderatorLinks)
+	srvCfg.Recordings = recordings
 	srv := server.New(srvCfg)
 
 	logger.Info("meet starting", "version", Version, "addr", cfg.Addr, "base_url", cfg.BaseURL)
@@ -302,6 +257,86 @@ func runServe(args []string) {
 		logger.Error("server exited", "error", err)
 		os.Exit(1)
 	}
+}
+
+func transferConfig(cfg appConfig, dataDir string, logger *slog.Logger) server.Config {
+	// Resolve defaults for the non-secret #6 fields.
+	playerBaseURL := cfg.Recording.PlayerBaseURL
+	if playerBaseURL == "" {
+		playerBaseURL = "https://media.lobb.ie/"
+	}
+	streamTTLDays := cfg.Recording.Cloudflare.StreamTTLDays
+	if streamTTLDays <= 0 {
+		streamTTLDays = 90
+	}
+	localRetentionDays := cfg.Recording.LocalRetentionDays
+	if localRetentionDays <= 0 {
+		localRetentionDays = 14
+	}
+
+	// Construct the Stream client if creds are present.
+	var streamClient *server.StreamClient
+	if cfg.Recording.Cloudflare.AccountID != "" && cfg.Recording.Cloudflare.APIToken != "" {
+		streamClient = server.NewStreamClient(server.StreamConfig{
+			AccountID: cfg.Recording.Cloudflare.AccountID,
+			APIToken:  cfg.Recording.Cloudflare.APIToken,
+			TTLDays:   streamTTLDays,
+		}, nil)
+		logger.Info("Cloudflare Stream upload configured",
+			"player_base_url", playerBaseURL,
+			"stream_ttl_days", streamTTLDays,
+		)
+	} else {
+		logger.Warn("Cloudflare Stream not configured — recording uploads will fail until cloudflare.account-id and cloudflare.api-token are set")
+	}
+
+	srvCfg := server.Config{DataDir: dataDir, WebhookToken: cfg.Recording.WebhookToken, NotificationRecipient: cfg.Recording.NotificationRecipient,
+		Stream: streamClient, PlayerBaseURL: playerBaseURL, LocalRetentionDays: localRetentionDays, Logger: logger}
+	if cfg.Recording.WebDAV.URL != "" {
+		srvCfg.WebDAV = &server.WebDAVConfig{
+			URL:      cfg.Recording.WebDAV.URL,
+			Path:     cfg.Recording.WebDAV.Path,
+			User:     cfg.Recording.WebDAV.User,
+			Password: cfg.Recording.WebDAV.Password,
+		}
+		logger.Info("WebDAV recording storage configured", "path", cfg.Recording.WebDAV.Path)
+	}
+
+	return srvCfg
+}
+
+func runRetryTransfers(args []string) int {
+	fs := flag.NewFlagSet("retry-transfers", flag.ContinueOnError)
+	fs.Usage = func() { fmt.Fprint(os.Stderr, helptext.RetryTransfers) }
+	paths := fs.String("config", "", "comma-separated configuration files")
+	version := fs.Bool("version", false, "print version and exit")
+	if err := fs.Parse(args); err != nil {
+		if err == flag.ErrHelp {
+			return 0
+		}
+		return 2
+	}
+	if fs.NArg() != 0 {
+		fs.Usage()
+		return 2
+	}
+	if *version {
+		fmt.Println(Version)
+		return 0
+	}
+	if *paths == "" {
+		*paths = buildConfigPaths()
+	}
+	logger := slog.New(slog.NewJSONHandler(os.Stderr, nil))
+	cfg := loadConfig(*paths, logger)
+	if cfg.Recording.NotificationRecipient == "" {
+		return 0
+	}
+	if err := server.PollTransfers(transferConfig(cfg, stateDir(), logger)); err != nil {
+		logger.Error("transfer poll failed", "error", err)
+		return 1
+	}
+	return 0
 }
 
 func runToken(args []string) {
@@ -946,6 +981,9 @@ func buildConfigPaths() string {
 	defaultsPath := "config/defaults.yaml"
 	if cp := os.Getenv("CONFIG_PATH"); cp != "" {
 		defaultsPath = filepath.Join(filepath.Dir(cp), "defaults.yaml")
+	}
+	if explicit := os.Getenv("DEFAULT_CONFIG_PATH"); explicit != "" {
+		defaultsPath = explicit
 	}
 	paths := []string{defaultsPath}
 

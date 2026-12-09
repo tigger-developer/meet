@@ -1,7 +1,7 @@
 ---
 title: Vision
-version: 0.2
-last-updated: 2026-10-02
+version: 0.3
+last-updated: 2026-12-09
 ---
 
 # Vision
@@ -14,11 +14,10 @@ tool with full control over branding, authentication, and data retention.
 
 - **Minimal surface area.** A single Go binary serves scheduled meeting rooms,
   handles webhooks, manages room and timer state, and generates moderator
-  tokens. It uses append-only files rather than a database.
+  tokens. It keeps room history and durable transfer state in local files.
 - **Own your data.** Recordings, transcriptions, and chat logs are
   automatically downloaded before the 8x8 link expires. Video is retained in
-  Cloudflare Stream, while transcripts, chat logs, and recording-link
-  notifications are retained in a self-hosted Nextcloud instance.
+  Cloudflare Stream. On kepler452 the operator receives the playback link, transcript and chat through Exodan mail, with an outcome for each transfer attempt. Hosts without a notification recipient retain their configured WebDAV route.
 - **CLI-first administration.** Moderator access is generated via CLI
   (`meet token`) or delivered to a preapproved room moderator through a
   room-scoped magic link. There is no web administration panel.
@@ -34,6 +33,8 @@ tool with full control over branding, authentication, and data retention.
 - General user accounts or a multi-user administration system
 
 ## Changelog
+
+- **0.3, 2026-12-09**. Added transfer outcome mail and attachment delivery.
 
 - **0.2, 2026-10-02:** Reconciled the vision with scheduled rooms,
   room-scoped moderator access, the shared timer, and Cloudflare Stream video

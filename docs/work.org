@@ -229,6 +229,8 @@ AC6.1 - Recording uploads automatically to Cloudflare Stream replaces the WebDAV
 
 *** PENDING AC1.2 - Transcription appears in the configured Nextcloud WebDAV share
 
+For hosts with a notification recipient, [[file:../tickets/W025-recording-transfer-email/spec.org][W025]] governs delivery and recovery. The legacy route below applies on hosts without a recipient.
+
 **** Requirement
 
 After a transcribed meeting ends, the transcription file appears in the configured Nextcloud WebDAV share without manual intervention.
@@ -247,6 +249,8 @@ regression evidence is recorded, but live transcription delivery remains unverif
 - *UT-1.2 - End-to-end: record a meeting with transcription and verify the transcript appears in Nextcloud:* *PENDING*. Production verification on 2026-06-10 produced no transcription artefact.
 
 *** VALID AC1.3 - Chat log appears in the configured Nextcloud WebDAV share
+
+For hosts with a notification recipient, [[file:../tickets/W025-recording-transfer-email/spec.org][W025]] governs delivery and recovery. The legacy route below applies on hosts without a recipient.
 
 **** Requirement
 
@@ -311,6 +315,8 @@ A failed download or upload does not crash the server or block other requests.
 - *RT-1.15 - Webhook endpoint responds promptly regardless of file size:* *PASS*.
 
 *** VALID AC1.7 - Feature remains inactive without WebDAV credentials
+
+For hosts with a notification recipient, [[file:../tickets/W025-recording-transfer-email/spec.org][W025]] governs delivery and recovery. The legacy route below applies on hosts without a recipient.
 
 **** Requirement
 
@@ -425,6 +431,8 @@ When a recorded meeting ends, the recording is uploaded automatically to Cloudfl
 
 *** VALID AC6.2 - Playback URL is available locally and through Nextcloud notification
 
+For hosts with a notification recipient, [[file:../tickets/W025-recording-transfer-email/spec.org][W025]] governs delivery and recovery. The legacy route below applies on hosts without a recipient.
+
 **** Requirement
 
 The operator can find a playback URL for a successfully uploaded recording, both from the local state log and from a notification document appearing in the existing Nextcloud share. The URL points to the operator-configured media player.
@@ -479,6 +487,8 @@ The local copy of a successfully uploaded recording is retained for a configurab
 - *RT-6.16 - Purge leaves files in =download/= untouched regardless of age:* *PENDING*.
 
 *** VALID AC6.5 - Failed uploads remain recoverable and create no success artefacts
+
+For hosts with a notification recipient, [[file:../tickets/W025-recording-transfer-email/spec.org][W025]] governs delivery and recovery. The legacy route below applies on hosts without a recipient.
 
 **** Requirement
 

@@ -1,7 +1,7 @@
 ---
 title: meet
-version: 1.3
-last-updated: 2026-11-23
+version: 1.4
+last-updated: 2026-12-09
 ---
 
 # meet
@@ -14,8 +14,7 @@ archival.
 Visitors go to `meet.example.com/workshop-april` and join a room. The moderator
 generates a signed JWT URL via the CLI to get admin privileges and can start
 recording from the banner. Video recordings are uploaded to Cloudflare Stream;
-transcriptions, chat logs, and recording-link notifications are uploaded to a
-Nextcloud WebDAV share.
+on kepler452 the operator receives the playback link, chat and transcript by email when 8x8 supplies each artefact.
 
 ## Quickstart
 
@@ -33,8 +32,7 @@ make token ROOM=my-room   # generate a moderator URL
 - Go 1.24+
 - 8x8 JaaS account with API key
 - Cloudflare Stream account (for video archival)
-- Nextcloud instance with WebDAV access (for transcripts, chat logs, and
-  recording-link notifications)
+- Exodan local mail for hosts with a recording notification recipient, or WebDAV for the legacy delivery route
 
 ## CLI
 
@@ -102,6 +100,7 @@ The `--config` flag is still supported for explicit override. For local dev,
 | `default-moderator-name` | config | Display name for moderator tokens |
 | `meeting.default-duration` | config | Default occurrence/window length for `meet create` (compound, e.g. `4h`, `4:30h`) |
 | `meeting.default-open-early` | config | Default lead before an occurrence opens (e.g. `15m`) |
+| `recording.notification-recipient` | host config | Mailbox for transfer reports, recording links and attachments |
 | `recording.webdav.path` | config | WebDAV destination folder for transcripts, chat logs, and recording-link notifications |
 | `recording.player-base-url` | config | Public player base used to form recording playback URLs |
 | `recording.local-retention-days` | config | Local retention after a successful upload (default `14`) |
@@ -164,12 +163,12 @@ events to `POST /webhook/recording`. The server automatically:
 - Downloads recordings, transcriptions, and chat logs to a local staging directory
 - Uploads video recordings to Cloudflare Stream and records their playback URLs in
   `recordings.csv`
-- Uploads transcriptions, chat logs, and Markdown recording-link notifications
-  to Nextcloud through WebDAV
-- Retries failed uploads with exponential backoff for up to 24 hours
+- Emails each download and destination outcome on kepler452. A successful video report carries the Stream link. Chat and transcript messages carry the original files.
+- Persists work before acknowledging the webhook. Exodan runs `meet retry-transfers` every minute. A failed stage has five retry slots measured from its first attempt at 5 minutes, 1 hour, 3 hours, 12 hours and 22 hours.
+- Stops source retries at the earlier of provider expiry and 24 hours after meeting end, using the artefact event time until the end event arrives. A complete staged file remains eligible for delivery.
 - On success, moves files to an `uploaded/` directory for the configured local
   retention period
-- On failure, files remain in `download/` and are retried on next app startup
+- Keeps pending and uncertain outcomes in private `transfers/jobs/` records under the state directory. Inspect an uncertain remote outcome before resubmission. Legacy files in `download/` need manual recovery on email-enabled hosts. Hosts without a recipient still use the WebDAV route and its startup recovery.
 - Names files as `{room}_{date}_{time}_{duration}.mp4` (recordings),
   `{room}_{date}_{time}_transcript.{ext}` (transcriptions),
   `{room}_{date}_{time}_chat.{ext}` (chat logs)
@@ -231,6 +230,8 @@ Deployed via `deploy-app` from the hetzner deploy toolchain. The Makefile
 contains local dev targets only - no deploy, SSH, or systemd targets.
 
 ## Changelog
+
+- **1.4, 2026-12-09**. Documented recording transfer notifications and scheduled recovery.
 
 - 2026-11-23: Embed canonical CLI help directly for builds from published tags;
   expose the Go dependency scan as `make vulncheck`.

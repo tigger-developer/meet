@@ -7,6 +7,7 @@ package server
 
 import (
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -35,6 +36,8 @@ type StreamUploadResult struct {
 }
 
 // StreamClient performs CF Stream TUS uploads.
+var errUnknownStream = errors.New("Stream acceptance is unknown")
+
 type StreamClient struct {
 	cfg        StreamConfig
 	httpClient *http.Client
@@ -52,9 +55,8 @@ func NewStreamClient(cfg StreamConfig, now func() time.Time) *StreamClient {
 	return &StreamClient{
 		cfg: cfg,
 		httpClient: &http.Client{
-			// No client-level timeout: large chunk uploads can take minutes.
-			// Per CODE/GO.md, surrounding retry loop owns the outer deadline
-			// and Transport.ResponseHeaderTimeout catches a hung server.
+			// Bound each request, including stalls while writing a large chunk.
+			Timeout: 45 * time.Minute,
 			Transport: &http.Transport{
 				ResponseHeaderTimeout: 60 * time.Second,
 				IdleConnTimeout:       90 * time.Second,
@@ -114,7 +116,7 @@ func (c *StreamClient) Upload(localPath string) (*StreamUploadResult, error) {
 
 	createResp, err := c.httpClient.Do(createReq)
 	if err != nil {
-		return nil, fmt.Errorf("stream POST create %q: %w", localPath, err)
+		return nil, fmt.Errorf("%w: stream POST create %q: %w", errUnknownStream, localPath, err)
 	}
 	defer createResp.Body.Close()
 
@@ -125,11 +127,11 @@ func (c *StreamClient) Upload(localPath string) (*StreamUploadResult, error) {
 
 	location := createResp.Header.Get("Location")
 	if location == "" {
-		return nil, fmt.Errorf("stream POST create: missing Location header")
+		return nil, fmt.Errorf("%w: stream POST create: missing Location header", errUnknownStream)
 	}
 	uid := createResp.Header.Get("stream-media-id")
 	if uid == "" {
-		return nil, fmt.Errorf("stream POST create: missing stream-media-id header")
+		return nil, fmt.Errorf("%w: stream POST create: missing stream-media-id header", errUnknownStream)
 	}
 
 	// PATCH chunks until the file is fully uploaded.
@@ -165,7 +167,7 @@ func (c *StreamClient) uploadChunks(location string, src io.Reader, size int64) 
 
 		resp, err := c.httpClient.Do(req)
 		if err != nil {
-			return fmt.Errorf("PATCH at offset %d: %w", offset, err)
+			return fmt.Errorf("%w: PATCH at offset %d: %w", errUnknownStream, offset, err)
 		}
 
 		if resp.StatusCode != http.StatusNoContent {

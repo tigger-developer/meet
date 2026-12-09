@@ -2,6 +2,15 @@ addr: 127.0.0.1:18085
 base_url: http://localhost:18085
 exec_args: serve
 
+service:
+    capabilities:
+        local_mail: true
+
+timers:
+    - name: retry-transfers
+      interval: 1min
+      args: [retry-transfers]
+
 default-moderator-name: Modymoody
 
 meeting:

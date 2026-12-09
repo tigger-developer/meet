@@ -1,0 +1,5 @@
+Usage: meet retry-transfers [--config FILES]
+
+Process due transfers and pending status emails once. Uses the same config and
+state directory as the service. Exodan schedules this command every minute.
+A pass exits zero when no work is due, or non-zero on an operational failure.

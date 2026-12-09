@@ -6,6 +6,7 @@ package server
 
 import (
 	"encoding/csv"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -35,6 +36,15 @@ type RecordingsLog struct {
 // NewRecordingsLog opens or creates the recordings log in stateDir. Creates
 // the file with a canonical header if it does not already exist.
 func NewRecordingsLog(stateDir string) (*RecordingsLog, error) {
+	if err := os.MkdirAll(stateDir, 0700); err != nil {
+		return nil, err
+	}
+	var log *RecordingsLog
+	err := withFileLock(filepath.Join(stateDir, "recordings.lock"), true, func() error { var err error; log, err = openRecordingsLog(stateDir); return err })
+	return log, err
+}
+
+func openRecordingsLog(stateDir string) (*RecordingsLog, error) {
 	filePath := filepath.Join(stateDir, recordingsLogFile)
 	if _, err := os.Stat(filePath); os.IsNotExist(err) {
 		if err := os.MkdirAll(stateDir, 0o700); err != nil {
@@ -50,7 +60,7 @@ func NewRecordingsLog(stateDir string) (*RecordingsLog, error) {
 			return nil, fmt.Errorf("writing header: %w", err)
 		}
 		w.Flush()
-		if err := f.Close(); err != nil {
+		if err := errors.Join(w.Error(), f.Sync(), f.Close()); err != nil {
 			return nil, fmt.Errorf("closing recordings log: %w", err)
 		}
 	} else if err != nil {
@@ -79,7 +89,7 @@ func (l *RecordingsLog) Append(entry RecordingLogEntry) error {
 		return fmt.Errorf("writing row: %w", err)
 	}
 	w.Flush()
-	return w.Error()
+	return errors.Join(w.Error(), f.Sync())
 }
 
 // All returns every row in the log in file order.

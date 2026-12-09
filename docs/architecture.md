@@ -1,7 +1,7 @@
 ---
 title: Architecture
-version: 0.5
-last-updated: 2026-10-03
+version: 0.6
+last-updated: 2026-12-09
 ---
 
 # Architecture
@@ -38,8 +38,8 @@ assets.
                          ┌───────────────┴──────────────┐
                          │                              │
                    ┌─────▼─────┐                 ┌──────▼─────┐
-                   │Cloudflare │                 │ Nextcloud  │
-                   │ Stream    │                 │ WebDAV     │
+                   │Cloudflare │                 │ Local mail │
+                   │ Stream    │                 │ or WebDAV  │
                    └───────────┘                 └────────────┘
 ```
 
@@ -79,6 +79,12 @@ moderator. Sound mapping and live validation are defined in
 [W022 - Timer sounds](../tickets/W022-timer-sounds/spec.org).
 
 ### Webhook (`POST /webhook/recording`)
+
+On hosts with `recording.notification-recipient`, the authenticated webhook persists each supplied artefact under `transfers/jobs/` before acknowledging it. A job lock shared with the one-minute Exodan timer serializes the immediate worker and `meet retry-transfers`. The latter runs one pass and exits. A missed retry slot permits one catch-up attempt.
+
+The worker publishes a complete download by rename and stores the destination receipt before local retention. Video goes to Stream. Its UID identifies the row in `recordings.csv`. The relay receives status mail and the original chat or transcript as a MIME attachment. Relay acceptance completes submission. A definite rejection schedules another attempt, while uncertain remote acceptance requires inspection. Retained files move to `uploaded/` for the configured retention period. See the [transfer specification](../tickets/W025-recording-transfer-email/spec.org) for the schedule and deadline rules.
+
+Hosts without a recipient use the legacy route below.
 
 1. Validate `Authorization` header against configured token
 2. Parse JSON payload, log event metadata (all authenticated events are logged)
@@ -152,6 +158,8 @@ This recovers from crashes, restarts, and deployment-induced service restarts.
 - systemd runs the service with `DynamicUser=yes` and aggressive sandboxing
 
 ## Changelog
+
+- **0.6, 2026-12-09**. Documented the durable transfer worker, Exodan timer and local mail receipts.
 
 - **0.5, 2026-10-03:** Described playback-bound microphone ownership and its
   external API limitation.

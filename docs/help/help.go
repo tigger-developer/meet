@@ -16,6 +16,11 @@ var Meet string
 //go:embed meet-serve.txt
 var Serve string
 
+// RetryTransfers describes a scheduled transfer poll.
+//
+//go:embed meet-retry-transfers.txt
+var RetryTransfers string
+
 // Token is the help text for meet-token.
 //
 //go:embed meet-token.txt
