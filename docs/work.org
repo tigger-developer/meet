@@ -79,6 +79,15 @@ classification; it is provenance, not current state.
 
 * Work items
 
+** TODO W025 - Email the operator about recording transfer outcomes :feature:
+:PROPERTIES:
+:CUSTOM_ID: w-025
+:SOURCE: operator
+:CREATED: 2026-12-09
+:END:
+
+- *Specification:* [[file:../tickets/W025-recording-transfer-email/spec.org][W025 - Recording transfer email notifications]]. Definition pending.
+
 ** TODO D024 - Interrupted recording download has no observed retry :defect:
 :PROPERTIES:
 :CUSTOM_ID: d-024
