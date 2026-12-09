@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 // meetBin is the path to the built meet binary, populated by TestMain.
@@ -591,17 +592,19 @@ func TestCLI_Create_PreviewMore_RT19_5(t *testing.T) {
 // #19 / RT-19.6 — a bounded series previews only its occurrences with no
 // "more" note.
 func TestCLI_Create_PreviewBounded_RT19_6(t *testing.T) {
+	today := time.Now().UTC()
+	first := today.AddDate(0, 0, 7+(int(time.Tuesday)-int(today.Weekday())+7)%7)
 	dir := t.TempDir()
 	stdout, stderr, code := runMeet(t, dir, "create", "--room", "wk",
 		"--repeat", "weekly", "--weekday", "tue", "--at", "19:00",
-		"--from", "2026-09-01", "--ends", "2026-09-20")
+		"--from", first.Format(time.DateOnly), "--ends", first.AddDate(0, 0, 19).Format(time.DateOnly))
 	if code != 0 {
 		t.Fatalf("exit=%d stderr=%q", code, stderr)
 	}
 	if strings.Contains(stdout, "and more occurrences") {
 		t.Errorf("bounded series should not note more; got:\n%s", stdout)
 	}
-	if !strings.Contains(stdout, "2026-09-15") {
+	if !strings.Contains(stdout, first.AddDate(0, 0, 14).Format(time.DateOnly)) {
 		t.Errorf("preview missing an in-range occurrence; got:\n%s", stdout)
 	}
 }
