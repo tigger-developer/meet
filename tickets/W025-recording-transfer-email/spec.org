@@ -59,14 +59,14 @@ See [[#rt-025-2][RT025.2 - Artefact contents]] and [[#ut-025-1][UT025.1 - Operat
 :CUSTOM_ID: ac-025-3
 :END:
 For video, transcript and chat, attempt each stage immediately, then retry a failed stage at five fixed offsets from its first attempt: 5 minutes, 1 hour, 3 hours, 12 hours and 22 hours. Stop that stage on success, expiry or exhaustion. Never repeat a successful source download to retry a destination. A duplicate webhook or restart preserves the schedule.
-See [[#rt-025-1][RT025.1 - Attempt outcomes]].
+See [[#rt-025-1][RT025.1 - Attempt outcomes]] and [[#ut-025-2][UT025.2 - Deployed timer]].
 
 * Test Definitions
 ** RT025.1 - Attempt outcomes :testdef:
 :PROPERTIES:
 :CUSTOM_ID: rt-025-1
 :END:
-Exercise the webhook worker with a controlled clock, a local interrupted HTTP
+Post an authenticated event through the existing webhook test server with a controlled clock, a local interrupted HTTP
 response and a recording mail adapter. Check the first failure, a later success,
 all six failures for each artefact and stage, duplicate delivery and source expiry. Exercise the retry CLI against persisted state immediately before and at each offset. Restart between attempts, overlap two pollers, and skip several slots while offline. Verify one catch-up attempt, no burst and no fetch after expiry. Verify an already staged file still reaches its destination after source expiry. Assert exact attempt and
 notification counts, order and stage. Covers [[#ac-025-1][AC025.1 - Attempt reports]]
@@ -92,9 +92,20 @@ identify the meeting and outcome in each message. Record each actual result,
 including any missing upstream artefact. Covers [[#ac-025-1][AC025.1 - Attempt reports]]
 and [[#ac-025-2][AC025.2 - Usable artefacts]].
 
+** UT025.2 - Deployed timer :testdef:
+:PROPERTIES:
+:CUSTOM_ID: ut-025-2
+:END:
+On a test deployment inspect the Exodan-generated interval timer. Trigger one
+controlled transient source failure with synthetic data. Observe the first
+failure email, the timer running the CLI as Meet against its normal state, and
+a successful retry with its status email after the five-minute slot. Verify
+that an empty poll sends nothing. Covers [[#ac-025-3][AC025.3 - Bounded attempts]].
+
 * Edge Cases
 - Notification submission can itself fail. Log this separately from the transfer
-  result. A mail failure must never generate a recursive failure email.
+  result. A rejected attachment transfer generates a text-only failure report.
+  A failed status email never generates a recursive email.
 - An oversized attachment or rejected submission must leave the downloaded
   file available for recovery. Never silently truncate it or mark it delivered.
 - On restart, identify a staged file's type before dispatch. Preserve existing
@@ -141,8 +152,8 @@ URLs, tokens and message contents from operational logs and failure emails.
   out-of-order events without postponing a known cutoff or waiting to fetch.
   At expiry send a terminal status and retain any complete local file.
   Authority: [[https://developer.8x8.com/jaas/docs/webhooks-payload/][8x8 webhook timestamps and session identity]].
-- Keep delivery stages independent: submit each attachment once accepted by
-  the relay; save the Stream receipt and playback URL before sending its
+- Mark an attachment delivered when the local relay accepts its message.
+  Save the Stream receipt and playback URL before sending its
   notification. If submission fails, retain pending mail and retry on the same
   bounded schedule. A mail transport outage delays reports; record it locally
   without generating recursive messages. Include stage and attempt identity so
@@ -156,12 +167,6 @@ URLs, tokens and message contents from operational logs and failure emails.
   setting preserve their existing configured delivery route. On kepler452
   switch the three artefact types together to the Stream and email routes.
   Keep moderator-login SMTP separate.
-
-** Timer verification
-A bounded deployment check inspects the generated timer and observes the
-deployed CLI under the Meet identity, normal state directory and mail contract.
-Observe a due job after a controlled failure on a test deployment, including
-its status in the configured inbox. Keep this live check outside regression.
 
 * Delivery Handoff
 :PROPERTIES:
