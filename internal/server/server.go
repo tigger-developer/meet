@@ -35,11 +35,12 @@ var indexHTML string
 
 // Config holds the server configuration.
 type Config struct {
-	Addr    string
-	BaseURL string
-	AppID   string
-	DataDir string
-	WebDAV  *WebDAVConfig
+	NotificationRecipient string
+	Addr                  string
+	BaseURL               string
+	AppID                 string
+	DataDir               string
+	WebDAV                *WebDAVConfig
 	// Stream is the Cloudflare Stream client used for video uploads. When
 	// nil, RECORDING_UPLOADED webhooks log "stream not configured" and the
 	// file remains in download/ for manual recovery (issue #6).
