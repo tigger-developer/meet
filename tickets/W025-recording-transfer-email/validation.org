@@ -5,8 +5,18 @@
 #+TODO: AMBER RED | GREEN
 
 * Automated regression
-** RT025.1 - Attempt outcomes :testdef:
-** RT025.2 - Artefact contents :testdef:
+** RED RT025.1 - Attempt outcomes :testdef:
+:PROPERTIES:
+:REVISION: 43672458228226d550bdcbc52629b4ec844f2ab8
+:COMMAND: go test ./tests/regression -run '^TestTransfer' -count=1
+:EVIDENCE: Recording download interrupted after one request; first failure report count zero. Chat and transcript hooks returned 503 without WebDAV.
+:END:
+** RED RT025.2 - Artefact contents :testdef:
+:PROPERTIES:
+:REVISION: 43672458228226d550bdcbc52629b4ec844f2ab8
+:COMMAND: go test ./tests/regression -run '^TestTransfer' -count=1
+:EVIDENCE: No mail submitted for video, including successful Stream upload. Attachment webhooks rejected with HTTP 503.
+:END:
 
 * User tests
 ** AMBER UT025.1 - Operator inbox :testdef:
