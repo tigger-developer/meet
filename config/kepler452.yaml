@@ -4,5 +4,3 @@ default-moderator-name: "Tadg"
 
 recording:
     notification-recipient: tigger04@gmail.com
-  webdav:
-    path: meeting-recordings
