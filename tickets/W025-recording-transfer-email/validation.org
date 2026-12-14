@@ -48,7 +48,11 @@ relative to the real clock and preserves both original assertions.
 :PROPERTIES:
 :REASON: Requires deployed candidate, consented meeting and operator inbox assessment.
 :END:
-** AMBER UT025.2 - Deployed timer :testdef:
+** GREEN UT025.2 - Deployed timer :testdef:
 :PROPERTIES:
-:REASON: Requires Exodan test deployment, controlled transfer failure and operator observation.
+:REVISION: /nix/store/fx8fdw9j58wakx0mp7d42x1mzlqgzlzj-exodan-application-0791cc3a667b243c
+:EVIDENCE: Operator accepted the deployed timer on 2026-12-14. The fleet display for kepler452 showed meet-retry-transfers (just now).
 :END:
+The screenshot establishes a recent timer run. The controlled failure,
+five-minute recovery, status emails and silence after an empty poll were
+outside the observed evidence for this operator pass.
